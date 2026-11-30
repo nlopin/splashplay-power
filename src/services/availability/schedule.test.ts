@@ -47,6 +47,20 @@ describe("open session extra slots", () => {
     expect(result.map((slot) => slot.time)).toEqual([at18, at1945]);
   });
 
+  it("keeps the usual 18:00 and adds 12:00 on 11 Dec 2026", () => {
+    const at12 = "2026-12-11T11:00:00.000Z";
+    const at18 = "2026-12-11T17:00:00.000Z";
+    const otherFriday = "2026-12-04T11:00:00.000Z";
+
+    const result = filterToSchedule(
+      [at12, at18, otherFriday],
+      OPEN_WEEKLY_SLOTS,
+      OPTIONS,
+    );
+
+    expect(result.map((slot) => slot.time)).toEqual([at12, at18]);
+  });
+
   it("keeps the usual 18:00 and adds 12:00 on 23 Dec 2026", () => {
     const at12 = "2026-12-23T11:00:00.000Z";
     const at18 = "2026-12-23T17:00:00.000Z";
