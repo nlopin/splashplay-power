@@ -3,7 +3,11 @@ import { getStore } from "@netlify/blobs";
 import { createAndLogEvent } from "@/services/logger";
 
 const WINDOW_MS = 60_000;
-const MAX_REQUESTS_PER_WINDOW = 30;
+// Claude and ChatGPT call the server from their own backends, so every user of
+// one app shares a few egress IPs (and Cloudflare in front of Netlify may make
+// the IP an edge address). A booking takes ~4–6 calls; 300/min leaves room for
+// ~50 bookings a minute per IP while still stopping a runaway client.
+const MAX_REQUESTS_PER_WINDOW = 300;
 
 const rateLimitStore = getStore("mcp-rate-limit", {
   siteID: NETLIFY_SITE_ID,
