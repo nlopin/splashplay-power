@@ -46,10 +46,6 @@ const TOOL_NAMES = [
   "get_booking_status",
 ] as const;
 
-// ChatGPT's app review rejects a tool that doesn't set readOnlyHint,
-// destructiveHint and openWorldHint explicitly; Claude's directory needs
-// readOnlyHint or destructiveHint. openWorldHint is false on every tool: they
-// only touch SplashPlay's own catalog, Calendly calendar and Stripe account.
 const READ_ONLY = {
   readOnlyHint: true,
   destructiveHint: false,
@@ -191,9 +187,6 @@ function createMcpServer(origin: string): McpServer {
           scoped("family only", KidsSchema, "If given with `adults`, must add up to `guests`."),
         ),
       },
-      // Creates an unpaid Stripe checkout session: a write, but nothing is
-      // charged or booked until the user pays, and an unpaid session expires.
-      // Each call makes a new session, so it isn't idempotent.
       annotations: {
         readOnlyHint: false,
         destructiveHint: false,

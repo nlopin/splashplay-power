@@ -41,8 +41,6 @@ async function listTools() {
 }
 
 describe("POST /api/mcp tools/list", () => {
-  // ChatGPT's app review rejects tools without all three hints set explicitly;
-  // Claude's directory needs a title plus readOnlyHint/destructiveHint.
   it("gives every tool a title and explicit readOnly, destructive and openWorld hints", async () => {
     const tools = await listTools();
     expect(tools).toHaveLength(4);
