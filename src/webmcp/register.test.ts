@@ -1,11 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import {
-  MAX_TOOL_OUTPUT_CHARS,
-  isWebMcpAvailable,
-  registerWebMcpTool,
-  truncateOutput,
-} from "./register";
+import { isWebMcpAvailable, registerWebMcpTool } from "./register";
 import type { WebMcpTool } from "./types";
 
 function stubModelContext() {
@@ -38,14 +33,6 @@ describe("isWebMcpAvailable", () => {
   });
 });
 
-describe("truncateOutput", () => {
-  it("keeps short output and caps long output", () => {
-    expect(truncateOutput("ok")).toBe("ok");
-    const long = "x".repeat(MAX_TOOL_OUTPUT_CHARS + 50);
-    expect(truncateOutput(long)).toHaveLength(MAX_TOOL_OUTPUT_CHARS);
-  });
-});
-
 describe("registerWebMcpTool", () => {
   it("does nothing when WebMCP is unavailable", () => {
     vi.stubGlobal("document", {});
@@ -73,6 +60,20 @@ describe("registerWebMcpTool", () => {
     const [registered, options] = registerTool.mock.calls[0];
     expect(options).toEqual({ signal: controller.signal });
     await expect(registered.execute({}, {})).resolves.toBe("Error: boom");
+  });
+
+  it("returns long output as is, so JSON is never cut", async () => {
+    const registerTool = stubModelContext();
+    const long = JSON.stringify({ text: "x".repeat(3000) });
+
+    registerWebMcpTool(
+      tool(() => long),
+      new AbortController().signal,
+    );
+    await Promise.resolve();
+
+    const [registered] = registerTool.mock.calls[0];
+    await expect(registered.execute({}, {})).resolves.toBe(long);
   });
 
   it("survives registerTool rejecting (permission policy)", async () => {

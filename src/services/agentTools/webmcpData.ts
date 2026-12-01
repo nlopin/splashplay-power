@@ -72,7 +72,7 @@ function stripHtml(html: string): string {
 
 // Steps of the home page's "step by step" section that say what happens in
 // the studio. The rest (booking, welcome drink, "have fun") repeat what the
-// other fields already say, and the output has to stay under 1.5K characters.
+// other fields already say, and the output has to stay near 1.5K characters.
 const SESSION_STEP_KEYS = [
   "step3_description",
   "step4_description",

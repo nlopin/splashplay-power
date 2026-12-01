@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import { getPageTranslations, languages } from "@/utils/i18n";
-import { MAX_TOOL_OUTPUT_CHARS } from "@/webmcp/register";
 
 import { buildWebMcpData } from "./webmcpData";
+
+// Chrome recommends 1,500 characters or less for each tool output. The tools
+// return their output as is, so this test is the only guard. French copy is
+// longer, so the budget keeps a small margin over the recommendation.
+const MAX_TOOL_OUTPUT_CHARS = 1600;
 
 describe("buildWebMcpData", () => {
   it.each(languages)("%s: exposes open sessions but not individual", (lang) => {

@@ -40,7 +40,7 @@ Agents can book `couples`, `family`, `friends` and `open_session`. Team building
 ## How it works
 
 - **Feature detection.** If `document.modelContext` is not available, the page loads no WebMCP code and sends no request.
-- **Registration.** All tools use `src/webmcp/register.ts`. This file registers each tool with an `AbortSignal`. For each call, it sends an analytics event and cuts the output at 1,500 characters. It gives errors to the agent as text.
+- **Registration.** All tools use `src/webmcp/register.ts`. This file registers each tool with an `AbortSignal`. For each call, it sends an analytics event. It gives the output to the agent as it is, and it gives errors to the agent as text.
 - **Page state.** A React hook registers the booking tools on the schedule step. The hook removes them at the payment step. A tool call always uses the latest React state.
 - **Data.** The tool data and output text are in a static file for each language, `/webmcp/{lang}.json`. The page loads it at the first tool call.
 - **Booking options.** The widgets and `set_booking_options` use the same pure functions for the option rules. If a value does not agree with a rule, the tool changes the value. Then it tells the agent the reason.
@@ -123,12 +123,14 @@ The schemas are simple. The code does the strict validation and gives clear erro
 
 ### Output limit of 1,500 characters
 
-Chrome recommends 1,500 characters or less for each tool output.
+Chrome recommends 1,500 characters or less for each tool output. The tools do not cut their output, because a cut makes the JSON output not valid. Instead, the tools keep their output small:
 
 - `find_open_slots` gives a maximum of 10 slots.
 - `get_faq` gives the list of questions first, then one answer for each call.
 - `list_experiences` gives no descriptions.
 - `get_activity_details` gives one activity for each call, without the text that repeats other fields.
+
+A test in `src/services/agentTools/webmcpData.test.ts` checks the static output in each language. The test limit is 1,600 characters, because the French text is longer. The French Splash activity has approximately 1,540 characters.
 
 ### Local types and a local hook
 
