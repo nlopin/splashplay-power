@@ -83,7 +83,7 @@ type TechniqueCopy = Record<string, { title: string; description: string }>;
 
 // What a Splash or Pouring session consists of, from the same config and
 // copy as the home page's "What we offer" section, so the two stay in sync.
-function buildActivities(lang: Language): WebMcpActivity[] {
+export function buildActivities(lang: Language): WebMcpActivity[] {
   const home = getPageTranslations(lang, "home") as Record<string, unknown>;
   const main = getPageTranslations(lang, "main") as Record<string, unknown>;
   const techniques = main.techniques as TechniqueCopy;
