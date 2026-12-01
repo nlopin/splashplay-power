@@ -15,10 +15,6 @@ import { getPageTranslations, type Language } from "@/utils/i18n";
 import { buildActivities, type WebMcpActivity } from "./webmcpData";
 import { htmlToText } from "./text";
 
-// Long-form content for the server MCP (src/pages/api/mcp.ts): the same copy
-// as the marketing pages, as plain text, so the agent answers from it
-// instead of guessing.
-
 export const MCP_EVENT_TYPES = [
   EVENT_TYPE.COUPLES,
   EVENT_TYPE.FAMILY,
@@ -26,6 +22,8 @@ export const MCP_EVENT_TYPES = [
 ] as const;
 
 export type McpEventType = (typeof MCP_EVENT_TYPES)[number];
+
+export const COUPLES_DEFAULT_PICTURE: CouplesPicture = "individual";
 
 type PriceTable = Record<number, Record<number, number>>;
 
@@ -50,6 +48,7 @@ export type ExperienceDetails = {
 };
 
 type CouplesOptions = {
+  defaultPicture: CouplesPicture;
   pictures: {
     picture: CouplesPicture;
     label: string;
@@ -97,6 +96,7 @@ function couplesOptions(lang: Language): CouplesOptions {
     individual: book.couples_individual,
   };
   return {
+    defaultPicture: COUPLES_DEFAULT_PICTURE,
     pictures: COUPLES_PICTURES.map((picture) => ({
       picture,
       label: labels[picture],

@@ -16,7 +16,7 @@ const QUOTE: QuotedBooking = {
   },
   datetime: "2026-12-06T11:00:00Z",
   lang: "en",
-  amountCents: 12600,
+  quotedAmountCents: 12600,
 };
 
 describe("quote token", () => {

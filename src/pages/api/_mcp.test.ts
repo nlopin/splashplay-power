@@ -21,7 +21,7 @@ vi.mock("@/services/checkout/status", () => ({
   getCheckoutSessionStatus: vi.fn(),
 }));
 
-const { POST } = await import("./mcp");
+const { GET, POST } = await import("./mcp");
 
 const SLOT = "2026-12-05T09:15:00Z";
 
@@ -115,6 +115,28 @@ describe("POST /api/mcp tools/list", () => {
   });
 });
 
+describe("GET /api/mcp", () => {
+  it("lists the same tools as tools/list", async () => {
+    const res = await GET({
+      request: new Request("https://splashplay.es/api/mcp"),
+    } as APIContext);
+    const info = (await res.json()) as { tools: string[] };
+    const tools = await listTools();
+    expect(info.tools).toEqual(tools.map((tool) => tool.name));
+  });
+});
+
+describe("check_availability", () => {
+  it("gives each slot its Barcelona local time", async () => {
+    const result = await callTool("check_availability", {
+      eventType: "couples",
+    });
+    expect(parseResult(result.text)).toEqual([
+      { time: SLOT, local: "2026-12-05 10:15" },
+    ]);
+  });
+});
+
 describe("POST /api/mcp initialize", () => {
   it("sends instructions that require confirmation before checkout", async () => {
     const { result } = await rpc("initialize", {
@@ -128,9 +150,28 @@ describe("POST /api/mcp initialize", () => {
 });
 
 describe("quote_booking", () => {
-  it("asks for the canvas option instead of picking a default", async () => {
-    const { picture: _omitted, ...withoutPicture } = COUPLES_QUOTE;
-    const result = await callTool("quote_booking", withoutPicture);
+  it.each(["splash", "pouring"])(
+    "gives couples a canvas each when no canvas option is chosen (%s)",
+    async (activityFormat) => {
+      const { picture: _omitted, ...withoutPicture } = COUPLES_QUOTE;
+      const result = await callTool("quote_booking", {
+        ...withoutPicture,
+        activityFormat,
+      });
+      expect(result.isError).toBe(false);
+      expect(parseResult(result.text).amountCents).toBe(
+        COUPLES_PRICE.individual,
+      );
+    },
+  );
+
+  it("asks family and friends for the canvas type", async () => {
+    const result = await callTool("quote_booking", {
+      eventType: "friends",
+      datetime: SLOT,
+      guests: 3,
+      activityFormat: "splash",
+    });
     expect(result.isError).toBe(true);
     expect(result.text).toMatch(/Ask the user/);
   });

@@ -29,6 +29,9 @@ describe("getExperienceDetails", () => {
     expect(oneBig?.label).toMatch(/60\s*x\s*90/i);
     expect(oneBig?.priceCents).toBe(COUPLES_PRICE.one_big);
     expect(oneBig?.splashOnly).toBe(true);
+    expect(
+      "defaultPicture" in details.options && details.options.defaultPicture,
+    ).toBe("individual");
     expect(options.find((o) => o.picture === "one_small")?.splashOnly).toBe(
       false,
     );

@@ -23,6 +23,7 @@ import {
   KidsSchema,
 } from "@/services/agentTools/schemas";
 import {
+  COUPLES_DEFAULT_PICTURE,
   MCP_EVENT_TYPES,
   getActivityDetails,
   getAgentFaq,
@@ -52,19 +53,6 @@ const CORS_HEADERS: Record<string, string> = {
 
 const SERVER_NAME = "splashplay-booking";
 const SERVER_VERSION = "0.2.0";
-// Mirrors the registerTool() calls below — no programmatic way to list them
-// off the McpServer instance, so kept in sync by hand.
-const TOOL_NAMES = [
-  "list_experiences",
-  "get_experience_details",
-  "get_activity_details",
-  "get_faq",
-  "check_availability",
-  "quote_booking",
-  "create_booking_checkout",
-  "get_booking_status",
-] as const;
-
 const SERVER_INSTRUCTIONS = `SplashPlay is a painting studio in Barcelona (El Clot) that runs private, playful abstract-painting sessions: couples, families, and groups of friends.
 
 Answer questions from the tools, not from memory or web searches: get_experience_details (what's included, options, sizes, prices), get_activity_details (what happens in a Splash or Pouring session), get_faq (clothes and protective gear, taking the painting home, cancellation, kids' ages, languages, location, gift cards). If the tools don't answer something, give the studio's WhatsApp or email from get_faq.
@@ -72,7 +60,7 @@ Answer questions from the tools, not from memory or web searches: get_experience
 Booking flow — follow it in order:
 1. Find out which experience fits (list_experiences) and how many people.
 2. check_availability, and offer the user times in Barcelona time (the "local" field).
-3. Ask the user to choose the options: Splash or Pouring, and the canvas option. Explain them with get_experience_details and get_activity_details. Don't pick options for the user.
+3. Ask the user to choose the options: Splash or Pouring, and the canvas option. Explain them with get_experience_details and get_activity_details. Don't pick options for the user, except that couples get a canvas each unless they choose another canvas option: tell them so.
 4. Call quote_booking. Show the user the summary and the total price, and ask them to confirm.
 5. Only after the user confirms in a new message, call create_booking_checkout with the quoteId, and give them the checkout link. A booking is confirmed only when they pay.
 6. After they say they paid, call get_booking_status.`;
@@ -90,7 +78,6 @@ const LangSchema = z
     "Language for names/descriptions and the Stripe checkout page: es, en, or ca. Match the user's conversation language.",
   );
 const EventTypeSchema = z.enum(MCP_EVENT_TYPES);
-// individual and open sessions stay bookable on-site but aren't offered through the agent.
 const MCP_HIDDEN_EXPERIENCES = new Set<string>([
   EVENT_TYPE.INDIVIDUAL,
   EVENT_TYPE.OPEN_SESSION,
@@ -128,16 +115,21 @@ function getClientIp(ctx: APIContext): string {
   }
 }
 
-// "2026-12-05 10:15" in the studio's time zone. sv-SE formats as ISO-like.
 function studioLocalTime(iso: string): string {
-  return new Intl.DateTimeFormat("sv-SE", {
-    timeZone: STUDIO_TIME_ZONE,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(new Date(iso));
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone: STUDIO_TIME_ZONE,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    })
+      .formatToParts(new Date(iso))
+      .map((part) => [part.type, part.value]),
+  );
+  return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}`;
 }
 
 function studioLongTime(iso: string, lang: Language): string {
@@ -207,9 +199,9 @@ const QuoteInputSchema = {
   ),
   picture: CouplesPictureSchema.optional().describe(
     scoped(
-      "couples only, required there",
+      "couples only",
       CouplesPictureSchema,
-      "Ask the user.",
+      `Defaults to ${COUPLES_DEFAULT_PICTURE} (a canvas each). Tell the user and offer the other options.`,
     ),
   ),
   adults: AdultsSchema.optional().describe(
@@ -242,9 +234,6 @@ type QuoteInput = {
 type SelectionResult =
   { ok: true; selection: BookingSelection } | { ok: false; error: string };
 
-// Turns the agent's flat tool input into a booking selection. Options the
-// user has to choose are required here rather than defaulted, so the agent
-// asks instead of picking for them.
 function buildSelection(input: QuoteInput): SelectionResult {
   const { eventType, guests, activityFormat } = input;
   const bounds = getGuestBounds(eventType);
@@ -256,22 +245,16 @@ function buildSelection(input: QuoteInput): SelectionResult {
   }
 
   if (eventType === EVENT_TYPE.COUPLES) {
-    if (!input.picture) {
+    const picture = input.picture ?? COUPLES_DEFAULT_PICTURE;
+    if (activityFormat === "pouring" && isSplashOnlyPicture(picture)) {
       return {
         ok: false,
-        error:
-          "Ask the user which canvas option they want (`picture`). get_experience_details lists the options with sizes and prices.",
-      };
-    }
-    if (activityFormat === "pouring" && isSplashOnlyPicture(input.picture)) {
-      return {
-        ok: false,
-        error: `The ${input.picture} canvas option is Splash only. Ask the user to choose Splash or another canvas option.`,
+        error: `The ${picture} canvas option is Splash only. Ask the user to choose Splash or another canvas option.`,
       };
     }
     return {
       ok: true,
-      selection: { eventType, picture: input.picture, activityFormat },
+      selection: { eventType, picture, activityFormat },
     };
   }
 
@@ -289,7 +272,6 @@ function buildSelection(input: QuoteInput): SelectionResult {
         "Big canvases are Splash only. Ask the user to choose Splash or standard canvases.",
     };
   }
-  // Big canvas defaults to one shared canvas; standard to one per guest.
   const canvases = input.canvases ?? (input.canvasType === "big" ? 1 : guests);
 
   if (eventType === EVENT_TYPE.FAMILY) {
@@ -332,13 +314,21 @@ function slotUnavailable(eventType: string, datetime: string) {
 }
 
 /** Fresh server per request — this endpoint runs stateless (see WebStandardStreamableHTTPServerTransport docs). */
-function createMcpServer(origin: string): McpServer {
+function createMcpServer(origin: string): {
+  server: McpServer;
+  toolNames: string[];
+} {
   const server = new McpServer(
     { name: SERVER_NAME, version: SERVER_VERSION },
     { instructions: SERVER_INSTRUCTIONS },
   );
+  const toolNames: string[] = [];
+  const registerTool: McpServer["registerTool"] = (name, config, callback) => {
+    toolNames.push(name);
+    return server.registerTool(name, config, callback);
+  };
 
-  server.registerTool(
+  registerTool(
     "list_experiences",
     {
       title: "List experiences",
@@ -356,7 +346,7 @@ function createMcpServer(origin: string): McpServer {
       }),
   );
 
-  server.registerTool(
+  registerTool(
     "get_experience_details",
     {
       title: "Get experience details",
@@ -371,7 +361,7 @@ function createMcpServer(origin: string): McpServer {
       ),
   );
 
-  server.registerTool(
+  registerTool(
     "get_activity_details",
     {
       title: "Get activity details",
@@ -391,7 +381,7 @@ function createMcpServer(origin: string): McpServer {
     },
   );
 
-  server.registerTool(
+  registerTool(
     "get_faq",
     {
       title: "Get FAQ",
@@ -403,7 +393,7 @@ function createMcpServer(origin: string): McpServer {
     async ({ lang }) => jsonResult(getAgentFaq(lang ?? DEFAULT_LOCALE, origin)),
   );
 
-  server.registerTool(
+  registerTool(
     "check_availability",
     {
       title: "Check availability",
@@ -434,7 +424,7 @@ function createMcpServer(origin: string): McpServer {
     },
   );
 
-  server.registerTool(
+  registerTool(
     "quote_booking",
     {
       title: "Quote a booking",
@@ -465,7 +455,7 @@ function createMcpServer(origin: string): McpServer {
           selection: built.selection,
           datetime: quote.datetime,
           lang,
-          amountCents: quote.amountCents,
+          quotedAmountCents: quote.amountCents,
         }),
         summary: quote.productName,
         when: studioLongTime(quote.datetime, lang),
@@ -482,7 +472,7 @@ function createMcpServer(origin: string): McpServer {
     },
   );
 
-  server.registerTool(
+  registerTool(
     "create_booking_checkout",
     {
       title: "Create booking checkout",
@@ -528,9 +518,9 @@ function createMcpServer(origin: string): McpServer {
           : errorResult(quoted.error);
       }
       const { quote } = quoted;
-      if (quote.amountCents !== confirmed.amountCents) {
+      if (quote.amountCents !== confirmed.quotedAmountCents) {
         return errorResult(
-          `The price changed from ${formatPrice(confirmed.amountCents)} to ${formatPrice(quote.amountCents)} since the quote. Nothing was created. Call quote_booking again and confirm the new price with the user.`,
+          `The price changed from ${formatPrice(confirmed.quotedAmountCents)} to ${formatPrice(quote.amountCents)} since the quote. Nothing was created. Call quote_booking again and confirm the new price with the user.`,
         );
       }
 
@@ -554,7 +544,7 @@ function createMcpServer(origin: string): McpServer {
     },
   );
 
-  server.registerTool(
+  registerTool(
     "get_booking_status",
     {
       title: "Get booking status",
@@ -614,7 +604,7 @@ function createMcpServer(origin: string): McpServer {
     );
   }
 
-  return server;
+  return { server, toolNames };
 }
 
 function withCors(response: Response): Response {
@@ -644,7 +634,7 @@ export const OPTIONS: APIRoute = async () =>
 // but a browser, crawler, or an agent that just followed a link lands here with
 // one — answer with plain info instead of a bare 405, so "booking MCP for
 // agents" is discoverable by just opening the URL.
-export const GET: APIRoute = async () =>
+export const GET: APIRoute = async (ctx) =>
   withCors(
     new Response(
       JSON.stringify(
@@ -661,7 +651,7 @@ export const GET: APIRoute = async () =>
             contentType: "application/json",
             note: "JSON-RPC 2.0 per the MCP spec — this GET response is informational only.",
           },
-          tools: TOOL_NAMES,
+          tools: createMcpServer(new URL(ctx.request.url).origin).toolNames,
           resources: ["faq"],
           documentation: "https://splashplay.es/llms.txt",
         },
@@ -702,7 +692,7 @@ export const POST: APIRoute = async (ctx) => {
       sessionIdGenerator: undefined, // stateless — no session to resume, so no SSE stream needed either
       enableJsonResponse: true,
     });
-    const server = createMcpServer(origin);
+    const { server } = createMcpServer(origin);
     await server.connect(transport);
     return withCors(await transport.handleRequest(ctx.request));
   } catch (error) {
