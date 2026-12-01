@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import { getPageTranslations, languages } from "@/utils/i18n";
-import { MAX_TOOL_OUTPUT_CHARS } from "@/webmcp/register";
 
 import { buildWebMcpData } from "./webmcpData";
+
+const MAX_TOOL_OUTPUT_CHARS = 1600;
 
 describe("buildWebMcpData", () => {
   it.each(languages)("%s: exposes open sessions but not individual", (lang) => {
