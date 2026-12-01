@@ -4,9 +4,6 @@ import { getPageTranslations, languages } from "@/utils/i18n";
 
 import { buildWebMcpData } from "./webmcpData";
 
-// Chrome recommends 1,500 characters or less for each tool output. The tools
-// return their output as is, so this test is the only guard. French copy is
-// longer, so the budget keeps a small margin over the recommendation.
 const MAX_TOOL_OUTPUT_CHARS = 1600;
 
 describe("buildWebMcpData", () => {
