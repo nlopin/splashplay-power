@@ -46,6 +46,13 @@ const TOOL_NAMES = [
   "get_booking_status",
 ] as const;
 
+const READ_ONLY = {
+  readOnlyHint: true,
+  destructiveHint: false,
+  idempotentHint: true,
+  openWorldHint: false,
+} as const;
+
 const LangSchema = z.enum(LANG_VALUES).describe(
   "Language for names/descriptions and the Stripe checkout page: es, en, or ca. Match the user's conversation language.",
 );
@@ -113,6 +120,7 @@ function createMcpServer(origin: string): McpServer {
       description:
         "List SplashPlay's painting experiences with name, description, starting price (EUR cents), duration, and guest count range. Call this before quoting prices or availability. Check each entry's `booking.method`: \"checkout\" means check_availability/create_booking_checkout accept its eventType; \"contact\" (e.g. team building) has no online booking — tell the user to reach out via the given WhatsApp/email instead.",
       inputSchema: { lang: LangSchema.optional() },
+      annotations: READ_ONLY,
     },
     async ({ lang }) =>
       jsonResult(
@@ -132,6 +140,7 @@ function createMcpServer(origin: string): McpServer {
         eventType: EventTypeSchema,
         days: z.number().int().positive().max(45).optional(),
       },
+      annotations: READ_ONLY,
     },
     async ({ eventType, days = 45 }) => {
       // getAvailability's own `days` doesn't actually bound a warm cache's
@@ -177,6 +186,12 @@ function createMcpServer(origin: string): McpServer {
         kids: KidsSchema.optional().describe(
           scoped("family only", KidsSchema, "If given with `adults`, must add up to `guests`."),
         ),
+      },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
       },
     },
     async ({ eventType, datetime, guests, lang, activityFormat, canvasType, canvases, picture, adults, kids }) => {
@@ -269,6 +284,7 @@ function createMcpServer(origin: string): McpServer {
       description:
         "Check whether a checkout session (from create_booking_checkout) has been paid, to confirm the booking to the user.",
       inputSchema: { sessionId: z.string().min(1) },
+      annotations: READ_ONLY,
     },
     async ({ sessionId }) => {
       try {

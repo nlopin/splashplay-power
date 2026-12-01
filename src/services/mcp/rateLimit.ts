@@ -3,7 +3,7 @@ import { getStore } from "@netlify/blobs";
 import { createAndLogEvent } from "@/services/logger";
 
 const WINDOW_MS = 60_000;
-const MAX_REQUESTS_PER_WINDOW = 30;
+const MAX_REQUESTS_PER_WINDOW = 300;
 
 const rateLimitStore = getStore("mcp-rate-limit", {
   siteID: NETLIFY_SITE_ID,
