@@ -6,7 +6,7 @@
 
 Splashplay is a messy-play art studio in Barcelona, specializing in unconventional creative experiences like rage painting and pouring. Visitors use non-traditional techniques like pouring, spinning, boxing with paint, balloons, water guns, and dripping (Pollock-style) to create unique artwork.
 
-Sessions are available for couples, families, friend groups, and individuals. The studio also hosts celebrations including birthday parties and special occasions. Splashplay is open on Sundays, making it a good weekend activity in Barcelona when many places are closed.
+Sessions are available for couples, families (3-6 people), and friend groups (2-6 people, adults and kids 6+). One person can book a spot in an open session. The studio also hosts celebrations including birthday parties and special occasions. Splashplay is open on Sundays, making it a good weekend activity in Barcelona when many places are closed.
 
 Team-building events are available for groups of up to 10 people, tailored to the specific needs of companies. These sessions offer a unique way to strengthen team bonds through creative collaboration and stress-relieving activities.
 
@@ -24,8 +24,8 @@ Catalan search intents include pla diferent per fer en parella a Barcelona, pla 
 
 - [Home](https://splashplay.es/): Main landing page with techniques showcase, testimonials, pricing, and gallery
 - [Couples](https://splashplay.es/couples): Romantic painting experience for two (€60-90, 1.5 hours)
-- [Families](https://splashplay.es/family): Family-friendly sessions with children (from €18 per person, 45 min - 1.5 hours)
-- [Friends](https://splashplay.es/friends): Group sessions for 2-6 people (from €18 per person, 45 min - 1.5 hours)
+- [Families](https://splashplay.es/family): Family-friendly sessions with children for 3-6 people (from €18 per person, 45 min - 1.5 hours)
+- [Friends](https://splashplay.es/friends): Group sessions for 2-6 people, adults and kids 6+ (from €18 per person, 45 min - 1.5 hours)
 - [Corporate](https://splashplay.es/corporate): Team-building and private company events for groups
 - [Gift Cards](https://splashplay.es/giftcard): Purchase gift cards for any experience
 
@@ -34,7 +34,7 @@ Catalan search intents include pla diferent per fer en parella a Barcelona, pla 
 - [Book Couples](https://splashplay.es/book/couples): Book a couples session
 - [Book Family](https://splashplay.es/book/family): Book a family session
 - [Book Friends](https://splashplay.es/book/friends): Book a friends group session
-- [Book Individual](https://splashplay.es/book/individual): Book an individual session
+- [Book Open Session](https://splashplay.es/book/open-session): Buy a spot in a shared session, alone or as a couple
 
 ## Agentic Booking (MCP)
 

@@ -176,6 +176,35 @@ describe("quote_booking", () => {
     expect(result.text).toMatch(/Ask the user/);
   });
 
+  it("quotes a friends session for one adult and one kid", async () => {
+    const result = await callTool("quote_booking", {
+      eventType: "friends",
+      datetime: SLOT,
+      guests: 2,
+      kids: 1,
+      activityFormat: "splash",
+      canvasType: "standard",
+      lang: "en",
+    });
+    expect(result.isError).toBe(false);
+    const quote = parseResult(result.text);
+    expect(quote.amountCents).toBe(9000);
+    expect(quote.summary).toContain("1 adult, 1 kid");
+  });
+
+  it("rejects a group without an adult", async () => {
+    const result = await callTool("quote_booking", {
+      eventType: "friends",
+      datetime: SLOT,
+      guests: 3,
+      kids: 3,
+      activityFormat: "splash",
+      canvasType: "standard",
+    });
+    expect(result.isError).toBe(true);
+    expect(result.text).toMatch(/at least one adult/);
+  });
+
   it("rejects a big canvas with Pouring", async () => {
     const result = await callTool("quote_booking", {
       ...COUPLES_QUOTE,

@@ -2,22 +2,16 @@ import { describe, expect, it } from "vitest";
 
 import {
   applyCouplesPatch,
-  applyFamilyPatch,
-  applyFriendsPatch,
   applyOpenSessionPatch,
   couplesSetActivityFormat,
   couplesSetPicture,
-  familySetActivityFormat,
-  familySetAdults,
-  familySetCanvasType,
-  familySetKids,
-  friendsSetGuests,
   type CouplesFormState,
-  type FamilyFormData,
-  type FriendsFormData,
+  type GroupFormData,
+  familyForm,
+  friendsForm,
 } from "./formState";
 
-const family: FamilyFormData = {
+const family: GroupFormData = {
   adults: 2,
   kids: 1,
   canvases: 3,
@@ -25,8 +19,9 @@ const family: FamilyFormData = {
   activityFormat: "splash",
 };
 
-const friends: FriendsFormData = {
-  guests: 2,
+const friends: GroupFormData = {
+  adults: 2,
+  kids: 0,
   canvases: 2,
   canvasType: "standard",
   activityFormat: "splash",
@@ -40,7 +35,7 @@ const couples: CouplesFormState = {
 
 describe("family transitions (same rules as the widget)", () => {
   it("defaults standard canvases to one per person", () => {
-    expect(familySetKids(family, 3)).toMatchObject({
+    expect(familyForm.setKids(family, 3)).toMatchObject({
       adults: 2,
       kids: 3,
       canvases: 5,
@@ -48,20 +43,28 @@ describe("family transitions (same rules as the widget)", () => {
   });
 
   it("keeps the total at 6 by trimming the other count", () => {
-    expect(familySetAdults({ ...family, kids: 4 }, 5)).toMatchObject({
+    expect(familyForm.setAdults({ ...family, kids: 4 }, 5)).toMatchObject({
       adults: 5,
       kids: 1,
     });
-    expect(familySetKids({ ...family, adults: 4 }, 5)).toMatchObject({
+    expect(familyForm.setKids({ ...family, adults: 4 }, 5)).toMatchObject({
       adults: 1,
       kids: 5,
     });
   });
 
+  it("keeps the total at 3 by raising the other count", () => {
+    expect(familyForm.setAdults(family, 1)).toMatchObject({
+      adults: 1,
+      kids: 2,
+    });
+    expect(familyForm.setKids(family, 0)).toMatchObject({ adults: 3, kids: 0 });
+  });
+
   it("pouring switches a big canvas back to standard", () => {
-    const big = familySetCanvasType(family, "big");
+    const big = familyForm.setCanvasType(family, "big");
     expect(big).toMatchObject({ canvasType: "big", canvases: 1 });
-    expect(familySetActivityFormat(big, "pouring")).toMatchObject({
+    expect(familyForm.setActivityFormat(big, "pouring")).toMatchObject({
       activityFormat: "pouring",
       canvasType: "standard",
       canvases: 3,
@@ -71,7 +74,7 @@ describe("family transitions (same rules as the widget)", () => {
 
 describe("applyFamilyPatch", () => {
   it("applies a full selection in one call", () => {
-    const { next, adjusted } = applyFamilyPatch(family, {
+    const { next, adjusted } = familyForm.applyPatch(family, {
       adults: 2,
       kids: 2,
       activityFormat: "pouring",
@@ -87,7 +90,7 @@ describe("applyFamilyPatch", () => {
   });
 
   it("reports values it couldn't set", () => {
-    const { next, adjusted } = applyFamilyPatch(family, {
+    const { next, adjusted } = familyForm.applyPatch(family, {
       activityFormat: "pouring",
       canvasType: "big",
     });
@@ -98,25 +101,82 @@ describe("applyFamilyPatch", () => {
   });
 
   it("caps the group at 6", () => {
-    const { next, adjusted } = applyFamilyPatch(family, { adults: 4, kids: 4 });
+    const { next, adjusted } = familyForm.applyPatch(family, {
+      adults: 4,
+      kids: 4,
+    });
     expect(next.adults + next.kids).toBe(6);
     expect(adjusted.map((a) => a.field)).toContain("adults");
+  });
+
+  it("gives 3 people at least two standard canvases, or one big", () => {
+    const standard = familyForm.applyPatch(family, { canvases: 1 });
+    expect(standard.next.canvases).toBe(2);
+    expect(standard.adjusted).toEqual([
+      { field: "canvases", requested: 1, actual: 2 },
+    ]);
+    const big = familyForm.applyPatch(family, {
+      canvasType: "big",
+      canvases: 1,
+    });
+    expect(big.next.canvases).toBe(1);
+  });
+
+  it("raises a group of 2 to 3 and reports it", () => {
+    const { next, adjusted } = familyForm.applyPatch(family, {
+      adults: 1,
+      kids: 1,
+    });
+    expect(next).toMatchObject({ adults: 2, kids: 1 });
+    expect(adjusted).toEqual([{ field: "adults", requested: 1, actual: 2 }]);
   });
 });
 
 describe("applyFriendsPatch", () => {
-  it("clamps guests to 1–6", () => {
-    expect(friendsSetGuests(friends, 9).guests).toBe(6);
-    const { adjusted } = applyFriendsPatch(friends, { guests: 9 });
-    expect(adjusted).toEqual([{ field: "guests", requested: 9, actual: 6 }]);
+  it("keeps the group at 2–6 people with at least one adult", () => {
+    expect(friendsForm.setAdults(friends, 1)).toMatchObject({
+      adults: 1,
+      kids: 1,
+      canvases: 2,
+    });
+    expect(friendsForm.setAdults(friends, 9)).toMatchObject({
+      adults: 6,
+      kids: 0,
+    });
+    expect(friendsForm.setKids(friends, 9)).toMatchObject({
+      adults: 1,
+      kids: 5,
+    });
+    const { adjusted } = friendsForm.applyPatch(friends, { adults: 9 });
+    expect(adjusted).toEqual([{ field: "adults", requested: 9, actual: 6 }]);
+  });
+
+  it("books one adult with one kid", () => {
+    const { next, adjusted } = friendsForm.applyPatch(friends, {
+      adults: 1,
+      kids: 1,
+    });
+    expect(adjusted).toEqual([]);
+    expect(friendsForm.pricingData(next)).toMatchObject({
+      amount: 9000,
+      guests: 2,
+      selection: { eventType: "friends", adults: 1, kids: 1 },
+    });
+  });
+
+  it("gives 3 friends at least two standard canvases, 2 friends one", () => {
+    const three = friendsForm.applyPatch(friends, { adults: 3, canvases: 1 });
+    expect(three.next.canvases).toBe(2);
+    const two = friendsForm.applyPatch(friends, { adults: 2, canvases: 1 });
+    expect(two.next.canvases).toBe(1);
   });
 
   it("sets a big canvas for a Splash group", () => {
-    const { next, adjusted } = applyFriendsPatch(friends, {
-      guests: 4,
+    const { next, adjusted } = friendsForm.applyPatch(friends, {
+      adults: 4,
       canvasType: "big",
     });
-    expect(next).toMatchObject({ guests: 4, canvasType: "big", canvases: 1 });
+    expect(next).toMatchObject({ adults: 4, canvasType: "big", canvases: 1 });
     expect(adjusted).toEqual([]);
   });
 });

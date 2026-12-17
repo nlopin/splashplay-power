@@ -8,6 +8,7 @@ export const EVENT_TYPE = {
   COUPLES: "couples",
   FAMILY: "family",
   FRIENDS: "friends",
+  // No longer bookable. Kept so already paid sessions can still be processed.
   INDIVIDUAL: "individual",
   OPEN_SESSION: "open_session",
 } as const;

@@ -104,7 +104,8 @@ describe("quoteBooking", () => {
     const result = await quoteBooking({
       selection: {
         eventType: "friends",
-        guests: 40,
+        adults: 40,
+        kids: 0,
         canvases: 6,
         canvasType: "standard",
         activityFormat: "splash",

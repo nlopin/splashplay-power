@@ -9,7 +9,8 @@ import {
 const QUOTE: QuotedBooking = {
   selection: {
     eventType: "friends",
-    guests: 3,
+    adults: 3,
+    kids: 0,
     canvases: 3,
     canvasType: "standard",
     activityFormat: "pouring",

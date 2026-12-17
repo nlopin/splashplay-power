@@ -76,12 +76,16 @@ describe("POST /api/payment-session", () => {
     mocks.getAvailability.mockResolvedValue([{ time: SLOT, discount: 15 }]);
 
     await post({
-      selection: { eventType: "individual" },
+      selection: {
+        eventType: "couples",
+        picture: "two_big",
+        activityFormat: "splash",
+      },
       datetime: SLOT,
     });
 
     expect(mocks.createEmbeddedCheckoutSession).toHaveBeenCalledWith(
-      expect.objectContaining({ amount: Math.round(6000 * 0.85) }),
+      expect.objectContaining({ amount: Math.round(COUPLES_PRICE.two_big * 0.85) }),
     );
   });
 
@@ -98,6 +102,28 @@ describe("POST /api/payment-session", () => {
     expect(mocks.createEmbeddedCheckoutSession).not.toHaveBeenCalled();
   });
 
+  it("rejects individual sessions and family groups under 3", async () => {
+    const individual = await post({
+      selection: { eventType: "individual" },
+      datetime: SLOT,
+    });
+    const familyOfTwo = await post({
+      selection: {
+        eventType: "family",
+        adults: 1,
+        kids: 1,
+        canvases: 1,
+        canvasType: "standard",
+        activityFormat: "splash",
+      },
+      datetime: SLOT,
+    });
+
+    expect(individual.status).toBe(400);
+    expect(familyOfTwo.status).toBe(400);
+    expect(mocks.createEmbeddedCheckoutSession).not.toHaveBeenCalled();
+  });
+
   it("rejects malformed JSON with 400", async () => {
     const res = await post("{not json");
     expect(res.status).toBe(400);
@@ -107,7 +133,11 @@ describe("POST /api/payment-session", () => {
     mocks.getAvailability.mockResolvedValue([{ time: SLOT, booked: true }]);
 
     const res = await post({
-      selection: { eventType: "individual" },
+      selection: {
+        eventType: "couples",
+        picture: "two_big",
+        activityFormat: "splash",
+      },
       datetime: SLOT,
     });
 

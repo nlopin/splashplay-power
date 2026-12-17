@@ -1,5 +1,8 @@
 ---
 export const prerender = false;
 
-return Astro.rewrite("/es/book/individual");
+// Redirects directly instead of rewriting to /es/book/individual: Astro's i18n
+// routing replaces the Location of any redirect under /es with the same path
+// minus /es, which would loop back here.
+return Astro.redirect("/book/open-session" + Astro.url.search);
 ---

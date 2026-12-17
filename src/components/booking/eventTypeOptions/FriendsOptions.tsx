@@ -8,15 +8,8 @@ import {
   ActivityFormatSelector,
   type ActivityFormat,
 } from "./ActivityFormatSelector";
-import {
-  applyFriendsPatch,
-  friendsPricingData,
-  friendsSetActivityFormat,
-  friendsSetCanvases,
-  friendsSetCanvasType,
-  friendsSetGuests,
-  type FriendsFormData,
-} from "./formState";
+import { friendsForm, type GroupFormData } from "./formState";
+import { MIN_ADULTS, MIN_KIDS } from "@/services/catalog/familyPricing";
 import {
   MIN_GUESTS,
   MAX_GUESTS,
@@ -26,7 +19,6 @@ import {
 } from "@/services/catalog/friendsPricing";
 
 export type { CanvasType } from "@/services/catalog/friendsPricing";
-export type { FriendsFormData } from "./formState";
 
 export function FriendsOptions({
   onChange,
@@ -34,8 +26,9 @@ export function FriendsOptions({
   discount,
   ref,
 }: EventTypeOptionsProps) {
-  const [formData, setFormData] = useState<FriendsFormData>({
-    guests: 2,
+  const [formData, setFormData] = useState<GroupFormData>({
+    adults: 2,
+    kids: 0,
     canvases: 2,
     canvasType: "standard",
     activityFormat: "splash",
@@ -60,8 +53,9 @@ export function FriendsOptions({
         const guests = Math.max(MIN_GUESTS, Math.min(canvasValue, MAX_GUESTS));
         setFormData((prev) => ({
           ...prev,
+          adults: guests,
+          kids: 0,
           canvases: canvasValue,
-          guests,
         }));
       }
     }
@@ -69,7 +63,7 @@ export function FriendsOptions({
 
   // Notify parent on change
   useEffect(() => {
-    onChangeRef.current(friendsPricingData(formData));
+    onChangeRef.current(friendsForm.pricingData(formData));
 
     try {
       const url = new URL(window.location.href);
@@ -83,40 +77,42 @@ export function FriendsOptions({
   // Lets the WebMCP set_booking_options tool change options like a click.
   useImperativeHandle(ref, () => ({
     apply(patch) {
-      const { next, adjusted } = applyFriendsPatch(formData, patch);
+      const { next, adjusted } = friendsForm.applyPatch(formData, patch);
       setFormData(next);
-      return { data: friendsPricingData(next), adjusted };
+      return { data: friendsForm.pricingData(next), adjusted };
     },
   }));
 
   const handleActivityFormatChange = (format: ActivityFormat) => {
-    setFormData((prev) => friendsSetActivityFormat(prev, format));
+    setFormData((prev) => friendsForm.setActivityFormat(prev, format));
   };
 
   const handleCanvasTypeChange = (type: CanvasType) => {
-    setFormData((prev) => friendsSetCanvasType(prev, type));
+    setFormData((prev) => friendsForm.setCanvasType(prev, type));
   };
 
-  const handleGuestsChange = (value: number) => {
-    setFormData((prev) => friendsSetGuests(prev, value));
+  const handleAdultsChange = (value: number) => {
+    setFormData((prev) => friendsForm.setAdults(prev, value));
+  };
+
+  const handleKidsChange = (value: number) => {
+    setFormData((prev) => friendsForm.setKids(prev, value));
   };
 
   const handleCanvasesChange = (value: number) => {
-    setFormData((prev) => friendsSetCanvases(prev, value));
+    setFormData((prev) => friendsForm.setCanvases(prev, value));
   };
 
+  const totalGuests = formData.adults + formData.kids;
   const totalPrice = calculateFriendsPrice(
     formData.canvases,
-    formData.guests,
+    totalGuests,
     formData.canvasType,
   );
 
   const isSplash = formData.activityFormat === "splash";
   const isBig = formData.canvasType === "big";
-  const canvasLimits = getFriendsCanvasLimits(
-    formData.guests,
-    formData.canvasType,
-  );
+  const canvasLimits = getFriendsCanvasLimits(totalGuests, formData.canvasType);
 
   return (
     <div className="friends-options">
@@ -165,34 +161,63 @@ export function FriendsOptions({
             "max-content max-content minmax(70px, max-content) max-content",
         }}
       >
-        {/* Guests */}
-        <div className="option-label-with-hint">
-          <span className="option-label">{t("friends_guests_count")}</span>
-          <span className="option-hint">{t("friends_guests_age_hint")}</span>
-        </div>
+        {/* Adults */}
+        <div className="option-label">{t("family_adults_count")}</div>
         <button
           type="button"
           className="number-input-btn"
-          onClick={() => handleGuestsChange(formData.guests - 1)}
-          disabled={formData.guests <= MIN_GUESTS}
+          onClick={() => handleAdultsChange(formData.adults - 1)}
+          disabled={formData.adults <= MIN_ADULTS || totalGuests <= MIN_GUESTS}
         >
           -
         </button>
         <input
           type="number"
-          min={MIN_GUESTS}
-          max={MAX_GUESTS}
-          value={formData.guests}
+          min={MIN_ADULTS}
+          max={MAX_GUESTS - formData.kids}
+          value={formData.adults}
           onChange={(e) =>
-            handleGuestsChange(parseInt(e.target.value) || MIN_GUESTS)
+            handleAdultsChange(parseInt(e.target.value) || MIN_ADULTS)
           }
           className="number-input"
         />
         <button
           type="button"
           className="number-input-btn"
-          onClick={() => handleGuestsChange(formData.guests + 1)}
-          disabled={formData.guests >= MAX_GUESTS}
+          onClick={() => handleAdultsChange(formData.adults + 1)}
+          disabled={formData.adults + formData.kids >= MAX_GUESTS}
+        >
+          +
+        </button>
+
+        {/* Kids */}
+        <div className="option-label-with-hint">
+          <span className="option-label">{t("family_kids_count")}</span>
+          <span className="option-hint">{t("family_kids_age_hint")}</span>
+        </div>
+        <button
+          type="button"
+          className="number-input-btn"
+          onClick={() => handleKidsChange(formData.kids - 1)}
+          disabled={formData.kids <= MIN_KIDS || totalGuests <= MIN_GUESTS}
+        >
+          -
+        </button>
+        <input
+          type="number"
+          min={MIN_KIDS}
+          max={MAX_GUESTS - formData.adults}
+          value={formData.kids}
+          onChange={(e) =>
+            handleKidsChange(parseInt(e.target.value) || MIN_KIDS)
+          }
+          className="number-input"
+        />
+        <button
+          type="button"
+          className="number-input-btn"
+          onClick={() => handleKidsChange(formData.kids + 1)}
+          disabled={formData.adults + formData.kids >= MAX_GUESTS}
         >
           +
         </button>

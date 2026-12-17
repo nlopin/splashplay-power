@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type { Availability, PricingData } from "@/components/booking/types";
-import { applyFamilyPatch } from "@/components/booking/eventTypeOptions/formState";
+import { familyForm } from "@/components/booking/eventTypeOptions/formState";
 import type { WebMcpEventType } from "@/services/agentTools/eventTypes";
 import { buildWebMcpData } from "@/services/agentTools/webmcpData";
 import { formatPrice } from "@/utils/price";
@@ -52,7 +52,7 @@ function setup(overrides: Partial<BookingToolsContext> = {}) {
     themeName: () => undefined,
     selectTimeSlot: vi.fn(),
     applyOptions: vi.fn((patch) => {
-      const { adjusted } = applyFamilyPatch(
+      const { adjusted } = familyForm.applyPatch(
         {
           adults: 2,
           kids: 1,
@@ -64,10 +64,12 @@ function setup(overrides: Partial<BookingToolsContext> = {}) {
       );
       return { data: familyPricing, adjusted };
     }),
-    startPayment: vi.fn(async (): Promise<PaymentResult> => ({
-      ok: true,
-      amountCents: 5100,
-    })),
+    startPayment: vi.fn(
+      async (): Promise<PaymentResult> => ({
+        ok: true,
+        amountCents: 5100,
+      }),
+    ),
     loadData: async () => buildWebMcpData("en"),
     ...overrides,
   };
@@ -96,7 +98,7 @@ describe("booking tools", () => {
   it.each<[WebMcpEventType, string[]]>([
     ["couples", ["activityFormat", "picture"]],
     ["family", ["adults", "kids", "activityFormat", "canvasType", "canvases"]],
-    ["friends", ["guests", "activityFormat", "canvasType", "canvases"]],
+    ["friends", ["adults", "kids", "activityFormat", "canvasType", "canvases"]],
     ["open_session", ["solo", "pair_shared", "pair_two"]],
   ])("set_booking_options takes the %s fields", (eventType, fields) => {
     const { tools } = setup({ eventType });

@@ -59,12 +59,6 @@ export type BookingToolsContext = {
   loadData: (lang: string) => Promise<WebMcpData>;
 };
 
-const GuestsSchema = z
-  .number()
-  .int()
-  .positive()
-  .describe("Number of people in the group, 1–6.");
-
 const OPTION_FIELDS: Record<WebMcpEventType, z.ZodRawShape> = {
   couples: {
     activityFormat: ActivityFormatSchema.optional(),
@@ -78,7 +72,8 @@ const OPTION_FIELDS: Record<WebMcpEventType, z.ZodRawShape> = {
     canvases: CanvasesSchema.optional(),
   },
   friends: {
-    guests: GuestsSchema.optional(),
+    adults: AdultsSchema.optional(),
+    kids: KidsSchema.optional(),
     activityFormat: ActivityFormatSchema.optional(),
     canvasType: CanvasTypeSchema.optional(),
     canvases: CanvasesSchema.optional(),
@@ -93,8 +88,9 @@ const OPTION_FIELDS: Record<WebMcpEventType, z.ZodRawShape> = {
 const OPTION_HINTS: Record<WebMcpEventType, string> = {
   couples: "Couples sessions are for 2 people; choose the canvas and format.",
   family:
-    "Family sessions: up to 6 people in total, at least one adult. Canvases default to one per person.",
-  friends: "Friends sessions: 1–6 people. Canvases default to one per person.",
+    "Family sessions: 3–6 people in total, at least one adult. Canvases default to one per person.",
+  friends:
+    "Friends sessions: 2–6 people in total, at least one adult. Canvases default to one per person.",
   open_session:
     "Open sessions are shared with other people; buy tickets per person or pair. The total is limited by spots left in the selected slot, so select a slot first.",
 };
