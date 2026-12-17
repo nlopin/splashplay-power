@@ -118,7 +118,7 @@ describe("open_booking_page", () => {
     });
     vi.runAllTimers();
 
-    expect(output).toContain("1–6");
+    expect(output).toContain("2–6");
     expect(output).toContain("WhatsApp");
     expect(navigate).not.toHaveBeenCalled();
   });

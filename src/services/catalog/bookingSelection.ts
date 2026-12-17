@@ -2,7 +2,7 @@ import * as z from "zod";
 
 import { EVENT_TYPE } from "@/components/booking/types";
 import type { ActivityFormat } from "@/components/booking/eventTypeOptions/ActivityFormatSelector";
-import { getPageTranslations, type Language } from "@/utils/i18n";
+import type { Language } from "@/utils/i18n";
 
 import {
   COUPLES_PICTURES,
@@ -12,14 +12,9 @@ import {
 import {
   calculateFamilyPrice,
   clampFamilyCanvases,
-  formatFamilyProductName,
+  formatGroupProductName,
 } from "./familyPricing";
-import {
-  calculateFriendsPrice,
-  clampFriendsCanvases,
-  formatFriendsProductName,
-} from "./friendsPricing";
-import { INDIVIDUAL_PRICE } from "./individualPricing";
+import { calculateFriendsPrice, clampFriendsCanvases } from "./friendsPricing";
 import { GUEST_BOUNDS } from "./limits";
 import {
   formatOpenSessionProductName,
@@ -34,6 +29,8 @@ import {
  * for). This is the only booking input the server accepts: the price and
  * the product name are always derived from it here, never taken from the
  * client.
+ *
+ * Individual sessions have no entry: one person can only book an open session.
  */
 
 const ActivityFormatSchema = z.enum([
@@ -59,13 +56,11 @@ export const BookingSelectionSchema = z.discriminatedUnion("eventType", [
   }),
   z.object({
     eventType: z.literal(EVENT_TYPE.FRIENDS),
-    guests: Count.min(1),
+    adults: Count.min(1),
+    kids: Count.min(0),
     canvases: Count.min(1),
     canvasType: CanvasTypeSchema,
     activityFormat: ActivityFormatSchema,
-  }),
-  z.object({
-    eventType: z.literal(EVENT_TYPE.INDIVIDUAL),
   }),
   z.object({
     eventType: z.literal(EVENT_TYPE.OPEN_SESSION),
@@ -140,7 +135,7 @@ export function priceSelection(
         ok: true,
         amountCents: calculateFamilyPrice(canvases, guests, canvasType),
         guests,
-        eventOptions: formatFamilyProductName(
+        eventOptions: formatGroupProductName(
           adults,
           kids,
           canvases,
@@ -151,7 +146,8 @@ export function priceSelection(
     }
 
     case EVENT_TYPE.FRIENDS: {
-      const { guests, canvasType, activityFormat } = selection;
+      const { adults, kids, canvasType, activityFormat } = selection;
+      const guests = adults + kids;
       const error = guestsOutOfBounds(selection.eventType, guests);
       if (error) return { ok: false, error };
       const canvases = clampFriendsCanvases(
@@ -163,22 +159,15 @@ export function priceSelection(
         ok: true,
         amountCents: calculateFriendsPrice(canvases, guests, canvasType),
         guests,
-        eventOptions: formatFriendsProductName(
-          guests,
+        eventOptions: formatGroupProductName(
+          adults,
+          kids,
           canvases,
           canvasType,
           activityFormat,
         ),
       };
     }
-
-    case EVENT_TYPE.INDIVIDUAL:
-      return {
-        ok: true,
-        amountCents: INDIVIDUAL_PRICE,
-        guests: 1,
-        eventOptions: getPageTranslations(lang, "book").individual_session,
-      };
 
     case EVENT_TYPE.OPEN_SESSION: {
       const cart = selection.openCart;

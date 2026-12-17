@@ -1,14 +1,10 @@
-import type { ActivityFormat } from "@/components/booking/eventTypeOptions/ActivityFormatSelector";
-
 export type CanvasType = "standard" | "big";
 
-export const MIN_GUESTS = 1;
+export const MIN_GUESTS = 2;
 export const MAX_GUESTS = 6;
 
-// Big canvas price table: [guests][canvases] → price in cents. Max 2 big canvases;
-// 1 guest can only take 1.
+// Big canvas price table: [guests][canvases] → price in cents. Max 2 big canvases.
 export const BIG_CANVAS_PRICES: Record<number, Record<number, number>> = {
-  1: { 1: 8500 },
   2: { 1: 9000, 2: 12400 },
   3: { 1: 9600, 2: 13500 },
   4: { 1: 10800, 2: 14400 },
@@ -17,7 +13,6 @@ export const BIG_CANVAS_PRICES: Record<number, Record<number, number>> = {
 };
 
 export const BIG_CANVAS_LIMITS: Record<number, { min: number; max: number }> = {
-  1: { min: 1, max: 1 },
   2: { min: 1, max: 2 },
   3: { min: 1, max: 2 },
   4: { min: 1, max: 2 },
@@ -26,16 +21,14 @@ export const BIG_CANVAS_LIMITS: Record<number, { min: number; max: number }> = {
 };
 
 // Standard canvas price table: [guests][canvases] → price in cents
-// guests 1: canvases 1→6500
 // guests 2: canvases 1→7500, 2→9000
-// guests 3: canvases 1→8000, 2→9500, 3→12600
+// guests 3: canvases 2→9500, 3→12600
 // guests 4: canvases 2→10500, 3→13200, 4→14800
 // guests 5: canvases 3→14000, 4→15500, 5→17500
 // guests 6: canvases 3→14500, 4→16000, 5→18000, 6→19500
 export const STANDARD_PRICES: Record<number, Record<number, number>> = {
-  1: { 1: 6500 },
   2: { 1: 7500, 2: 9000 },
-  3: { 1: 8000, 2: 9500, 3: 12600 },
+  3: { 2: 9500, 3: 12600 },
   4: { 2: 10500, 3: 13200, 4: 14800 },
   5: { 3: 14000, 4: 15500, 5: 17500 },
   6: { 3: 14500, 4: 16000, 5: 18000, 6: 19500 },
@@ -43,9 +36,8 @@ export const STANDARD_PRICES: Record<number, Record<number, number>> = {
 
 // Min/max canvases for standard canvas per guests count
 export const CANVAS_LIMITS: Record<number, { min: number; max: number }> = {
-  1: { min: 1, max: 1 },
   2: { min: 1, max: 2 },
-  3: { min: 1, max: 3 },
+  3: { min: 2, max: 3 },
   4: { min: 2, max: 4 },
   5: { min: 3, max: 5 },
   6: { min: 3, max: 6 },
@@ -80,21 +72,8 @@ export function calculateFriendsPrice(
   const clampedCanvases = clampFriendsCanvases(canvases, guests, canvasType);
 
   if (canvasType === "big") {
-    return BIG_CANVAS_PRICES[clampedGuests]?.[clampedCanvases] ?? 8500;
+    return BIG_CANVAS_PRICES[clampedGuests][clampedCanvases];
   }
 
-  return STANDARD_PRICES[clampedGuests]?.[clampedCanvases] ?? 6000;
-}
-
-export function formatFriendsProductName(
-  guests: number,
-  canvases: number,
-  canvasType: CanvasType,
-  activityFormat: ActivityFormat,
-): string {
-  const canvasLabel =
-    canvasType === "big"
-      ? `${canvases} big ${canvases === 1 ? "canvas" : "canvases"}`
-      : `${canvases} ${canvases === 1 ? "canvas" : "canvases"}`;
-  return `${guests} ${guests === 1 ? "guest" : "guests"}, ${canvasLabel}, ${activityFormat}`;
+  return STANDARD_PRICES[clampedGuests][clampedCanvases];
 }

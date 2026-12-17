@@ -147,7 +147,7 @@ function studioLongTime(iso: string, lang: Language): string {
 // Derives whichever of adults/kids is missing and validates the sum in every
 // case — not just when both are given (guests=3, kids=1 must resolve to 2
 // adults, not "3 adults" via a naive `?? guests` default).
-function resolveFamilySplit(
+function resolveGroupSplit(
   guests: number,
   adults: number | undefined,
   kids: number | undefined,
@@ -156,7 +156,7 @@ function resolveFamilySplit(
     adults ?? (kids !== undefined ? guests - kids : guests);
   const resolvedKids = kids ?? (adults !== undefined ? guests - adults : 0);
   if (
-    resolvedAdults < 0 ||
+    resolvedAdults < 1 ||
     resolvedKids < 0 ||
     resolvedAdults + resolvedKids !== guests
   ) {
@@ -177,7 +177,7 @@ const QuoteInputSchema = {
     .int()
     .positive()
     .describe(
-      "Number of participants. couples: 2. For other experiences, ask the user.",
+      "Number of participants. couples: 2. family: 3–6. friends: 2–6. Ask the user.",
     ),
   activityFormat: ActivityFormatSchema.describe(
     `${ActivityFormatSchema.description ?? ""} Ask the user; don't choose for them.`,
@@ -206,14 +206,14 @@ const QuoteInputSchema = {
   ),
   adults: AdultsSchema.optional().describe(
     scoped(
-      "family only",
+      "family/friends only",
       AdultsSchema,
       "If given with `kids`, must add up to `guests`.",
     ),
   ),
   kids: KidsSchema.optional().describe(
     scoped(
-      "family only",
+      "family/friends only",
       KidsSchema,
       "If given with `adults`, must add up to `guests`.",
     ),
@@ -232,7 +232,8 @@ type QuoteInput = {
 };
 
 type SelectionResult =
-  { ok: true; selection: BookingSelection } | { ok: false; error: string };
+  | { ok: true; selection: BookingSelection }
+  | { ok: false; error: string };
 
 function buildSelection(input: QuoteInput): SelectionResult {
   const { eventType, guests, activityFormat } = input;
@@ -274,32 +275,19 @@ function buildSelection(input: QuoteInput): SelectionResult {
   }
   const canvases = input.canvases ?? (input.canvasType === "big" ? 1 : guests);
 
-  if (eventType === EVENT_TYPE.FAMILY) {
-    const split = resolveFamilySplit(guests, input.adults, input.kids);
-    if (!split) {
-      return {
-        ok: false,
-        error: `adults (${input.adults ?? "?"}) and kids (${input.kids ?? "?"}) must add up to guests (${guests}), with neither negative.`,
-      };
-    }
+  const split = resolveGroupSplit(guests, input.adults, input.kids);
+  if (!split) {
     return {
-      ok: true,
-      selection: {
-        eventType,
-        adults: split.adults,
-        kids: split.kids,
-        canvases,
-        canvasType: input.canvasType,
-        activityFormat,
-      },
+      ok: false,
+      error: `adults (${input.adults ?? "?"}) and kids (${input.kids ?? "?"}) must add up to guests (${guests}), with at least one adult.`,
     };
   }
-
   return {
     ok: true,
     selection: {
       eventType,
-      guests,
+      adults: split.adults,
+      kids: split.kids,
       canvases,
       canvasType: input.canvasType,
       activityFormat,
@@ -671,7 +659,10 @@ export const POST: APIRoute = async (ctx) => {
       new Response(
         JSON.stringify({
           jsonrpc: "2.0",
-          error: { code: -32000, message: "Rate limit exceeded, try again shortly." },
+          error: {
+            code: -32000,
+            message: "Rate limit exceeded, try again shortly.",
+          },
           id: null,
         }),
         {

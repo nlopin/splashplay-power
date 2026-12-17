@@ -8,6 +8,7 @@ import {
   MAX_TOTAL,
   MIN_ADULTS,
   MIN_KIDS,
+  MIN_TOTAL,
   calculateFamilyPrice,
   clampFamilyCanvases,
   type CanvasType,
@@ -35,7 +36,6 @@ export type OptionsPatch = {
   picture?: CouplesPicture;
   canvasType?: CanvasType;
   canvases?: number;
-  guests?: number;
   adults?: number;
   kids?: number;
   solo?: number;
@@ -70,9 +70,11 @@ function adjustments<S extends object>(
   });
 }
 
-// --- Family ---------------------------------------------------------------
+// --- Family and friends ---------------------------------------------------
 
-export interface FamilyFormData {
+// Both are groups of adults and kids; they differ only in the minimum size
+// and the price table.
+export interface GroupFormData {
   adults: number;
   kids: number;
   canvases: number;
@@ -80,273 +82,160 @@ export interface FamilyFormData {
   activityFormat: ActivityFormat;
 }
 
-function familyTotal(adults: number, kids: number): number {
-  return Math.max(1, Math.min(adults + kids, MAX_TOTAL));
+type GroupRules = {
+  eventType: "family" | "friends";
+  minTotal: number;
+  maxTotal: number;
+  clampCanvases: (
+    canvases: number,
+    total: number,
+    canvasType: CanvasType,
+  ) => number;
+  calculatePrice: (
+    canvases: number,
+    total: number,
+    canvasType: CanvasType,
+  ) => number;
+};
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(value, max));
 }
 
-export function familySetActivityFormat(
-  prev: FamilyFormData,
-  format: ActivityFormat,
-): FamilyFormData {
-  if (format === "pouring") {
-    if (prev.canvasType === "big") {
-      const total = familyTotal(prev.adults, prev.kids);
-      return {
-        ...prev,
-        activityFormat: "pouring",
-        canvasType: "standard",
-        canvases: clampFamilyCanvases(total, total, "standard"),
-      };
-    }
-    return { ...prev, activityFormat: "pouring" };
-  }
-  return { ...prev, activityFormat: "splash" };
-}
+function groupTransitions(rules: GroupRules) {
+  const { eventType, minTotal, maxTotal, clampCanvases } = rules;
 
-export function familySetCanvasType(
-  prev: FamilyFormData,
-  type: CanvasType,
-): FamilyFormData {
-  const total = familyTotal(prev.adults, prev.kids);
-  if (type === "big") {
+  function setCanvasType(prev: GroupFormData, type: CanvasType): GroupFormData {
+    const total = prev.adults + prev.kids;
+    // Big starts from one shared canvas, standard from one per person.
     return {
       ...prev,
-      canvasType: "big",
-      canvases: clampFamilyCanvases(1, total, "big"),
+      canvasType: type,
+      canvases: clampCanvases(type === "big" ? 1 : total, total, type),
     };
   }
-  return {
-    ...prev,
-    canvasType: "standard",
-    canvases: clampFamilyCanvases(total, total, "standard"),
-  };
-}
 
-function familyWithPeople(
-  prev: FamilyFormData,
-  adults: number,
-  kids: number,
-): FamilyFormData {
-  const total = familyTotal(adults, kids);
-  if (prev.canvasType === "big") {
+  function setActivityFormat(
+    prev: GroupFormData,
+    format: ActivityFormat,
+  ): GroupFormData {
+    const next =
+      format === "pouring" && prev.canvasType === "big"
+        ? setCanvasType(prev, "standard")
+        : prev;
+    return { ...next, activityFormat: format };
+  }
+
+  function withPeople(
+    prev: GroupFormData,
+    adults: number,
+    kids: number,
+  ): GroupFormData {
+    const total = adults + kids;
+    const canvases = prev.canvasType === "big" ? prev.canvases : total;
     return {
       ...prev,
       adults,
       kids,
-      canvases: clampFamilyCanvases(prev.canvases, total, "big"),
+      canvases: clampCanvases(canvases, total, prev.canvasType),
     };
   }
-  const canvases = clampFamilyCanvases(total, total, "standard");
-  return { ...prev, adults, kids, canvases };
-}
 
-export function familySetAdults(
-  prev: FamilyFormData,
-  value: number,
-): FamilyFormData {
-  const adults = Math.max(MIN_ADULTS, value);
-  const kids = Math.min(prev.kids, MAX_TOTAL - adults);
-  return familyWithPeople(prev, adults, kids);
-}
-
-export function familySetKids(
-  prev: FamilyFormData,
-  value: number,
-): FamilyFormData {
-  const kids = Math.max(MIN_KIDS, value);
-  const adults = Math.max(MIN_ADULTS, Math.min(prev.adults, MAX_TOTAL - kids));
-  return familyWithPeople(prev, adults, kids);
-}
-
-export function familySetCanvases(
-  prev: FamilyFormData,
-  value: number,
-): FamilyFormData {
-  const total = familyTotal(prev.adults, prev.kids);
-  return {
-    ...prev,
-    canvases: clampFamilyCanvases(value, total, prev.canvasType),
-  };
-}
-
-export function familyPricingData(formData: FamilyFormData): PricingData {
-  const totalGuests = formData.adults + formData.kids;
-  return {
-    amount: calculateFamilyPrice(
-      formData.canvases,
-      totalGuests,
-      formData.canvasType,
-    ),
-    guests: totalGuests,
-    selection: {
-      eventType: "family",
-      adults: formData.adults,
-      kids: formData.kids,
-      canvases: formData.canvases,
-      canvasType: formData.canvasType,
-      activityFormat: formData.activityFormat,
-    },
-  };
-}
-
-export function applyFamilyPatch(
-  prev: FamilyFormData,
-  patch: OptionsPatch,
-): { next: FamilyFormData; adjusted: Adjustment[] } {
-  let next = prev;
-  if (patch.activityFormat) {
-    next = familySetActivityFormat(next, patch.activityFormat);
+  // Setting one count adjusts the other to keep the total within bounds.
+  function setAdults(prev: GroupFormData, value: number): GroupFormData {
+    const adults = clamp(value, MIN_ADULTS, maxTotal - MIN_KIDS);
+    const kids = clamp(
+      prev.kids,
+      Math.max(MIN_KIDS, minTotal - adults),
+      maxTotal - adults,
+    );
+    return withPeople(prev, adults, kids);
   }
-  // Big canvases only exist with Splash; the widget hides the option.
-  if (
-    patch.canvasType &&
-    !(patch.canvasType === "big" && next.activityFormat === "pouring")
-  ) {
-    next = familySetCanvasType(next, patch.canvasType);
+
+  function setKids(prev: GroupFormData, value: number): GroupFormData {
+    const kids = clamp(value, MIN_KIDS, maxTotal - MIN_ADULTS);
+    const adults = clamp(
+      prev.adults,
+      Math.max(MIN_ADULTS, minTotal - kids),
+      maxTotal - kids,
+    );
+    return withPeople(prev, adults, kids);
   }
-  if (patch.adults !== undefined) next = familySetAdults(next, patch.adults);
-  if (patch.kids !== undefined) next = familySetKids(next, patch.kids);
-  if (patch.canvases !== undefined) {
-    next = familySetCanvases(next, patch.canvases);
+
+  function setCanvases(prev: GroupFormData, value: number): GroupFormData {
+    const total = prev.adults + prev.kids;
+    return { ...prev, canvases: clampCanvases(value, total, prev.canvasType) };
   }
-  return {
-    next,
-    adjusted: adjustments(patch, next, [
-      "activityFormat",
-      "canvasType",
-      "adults",
-      "kids",
-      "canvases",
-    ]),
-  };
-}
 
-// --- Friends --------------------------------------------------------------
+  function pricingData(formData: GroupFormData): PricingData {
+    const total = formData.adults + formData.kids;
+    return {
+      amount: rules.calculatePrice(
+        formData.canvases,
+        total,
+        formData.canvasType,
+      ),
+      guests: total,
+      selection: { eventType, ...formData },
+    };
+  }
 
-export interface FriendsFormData {
-  guests: number;
-  canvases: number;
-  canvasType: CanvasType;
-  activityFormat: ActivityFormat;
-}
-
-export function friendsSetActivityFormat(
-  prev: FriendsFormData,
-  format: ActivityFormat,
-): FriendsFormData {
-  if (format === "pouring") {
-    if (prev.canvasType === "big") {
-      const guests = Math.max(MIN_GUESTS, prev.guests);
-      return {
-        ...prev,
-        activityFormat: "pouring",
-        canvasType: "standard",
-        canvases: clampFriendsCanvases(guests, guests, "standard"),
-      };
+  function applyPatch(
+    prev: GroupFormData,
+    patch: OptionsPatch,
+  ): { next: GroupFormData; adjusted: Adjustment[] } {
+    let next = prev;
+    if (patch.activityFormat) {
+      next = setActivityFormat(next, patch.activityFormat);
     }
-    return { ...prev, activityFormat: "pouring" };
-  }
-  return { ...prev, activityFormat: "splash" };
-}
-
-export function friendsSetCanvasType(
-  prev: FriendsFormData,
-  type: CanvasType,
-): FriendsFormData {
-  const guests = Math.max(MIN_GUESTS, prev.guests);
-  if (type === "big") {
+    // Big canvases only exist with Splash; the widget hides the option.
+    if (
+      patch.canvasType &&
+      !(patch.canvasType === "big" && next.activityFormat === "pouring")
+    ) {
+      next = setCanvasType(next, patch.canvasType);
+    }
+    if (patch.adults !== undefined) next = setAdults(next, patch.adults);
+    if (patch.kids !== undefined) next = setKids(next, patch.kids);
+    if (patch.canvases !== undefined) next = setCanvases(next, patch.canvases);
     return {
-      ...prev,
-      canvasType: "big",
-      canvases: clampFriendsCanvases(1, guests, "big"),
-      guests,
+      next,
+      adjusted: adjustments(patch, next, [
+        "activityFormat",
+        "canvasType",
+        "adults",
+        "kids",
+        "canvases",
+      ]),
     };
   }
-  // Switching to standard: canvases equal to guests (clamped to limits)
+
   return {
-    ...prev,
-    canvasType: "standard",
-    guests,
-    canvases: clampFriendsCanvases(guests, guests, "standard"),
+    setActivityFormat,
+    setCanvasType,
+    setAdults,
+    setKids,
+    setCanvases,
+    pricingData,
+    applyPatch,
   };
 }
 
-export function friendsSetGuests(
-  prev: FriendsFormData,
-  value: number,
-): FriendsFormData {
-  const guests = Math.max(MIN_GUESTS, Math.min(value, MAX_GUESTS));
-  if (prev.canvasType === "big") {
-    return {
-      ...prev,
-      guests,
-      canvases: clampFriendsCanvases(prev.canvases, guests, "big"),
-    };
-  }
-  // Default canvases to match guests count, clamped to allowed range
-  return {
-    ...prev,
-    guests,
-    canvases: clampFriendsCanvases(guests, guests, "standard"),
-  };
-}
+export const familyForm = groupTransitions({
+  eventType: "family",
+  minTotal: MIN_TOTAL,
+  maxTotal: MAX_TOTAL,
+  clampCanvases: clampFamilyCanvases,
+  calculatePrice: calculateFamilyPrice,
+});
 
-export function friendsSetCanvases(
-  prev: FriendsFormData,
-  value: number,
-): FriendsFormData {
-  return {
-    ...prev,
-    canvases: clampFriendsCanvases(value, prev.guests, prev.canvasType),
-  };
-}
-
-export function friendsPricingData(formData: FriendsFormData): PricingData {
-  return {
-    amount: calculateFriendsPrice(
-      formData.canvases,
-      formData.guests,
-      formData.canvasType,
-    ),
-    guests: formData.guests,
-    selection: {
-      eventType: "friends",
-      guests: formData.guests,
-      canvases: formData.canvases,
-      canvasType: formData.canvasType,
-      activityFormat: formData.activityFormat,
-    },
-  };
-}
-
-export function applyFriendsPatch(
-  prev: FriendsFormData,
-  patch: OptionsPatch,
-): { next: FriendsFormData; adjusted: Adjustment[] } {
-  let next = prev;
-  if (patch.activityFormat) {
-    next = friendsSetActivityFormat(next, patch.activityFormat);
-  }
-  if (
-    patch.canvasType &&
-    !(patch.canvasType === "big" && next.activityFormat === "pouring")
-  ) {
-    next = friendsSetCanvasType(next, patch.canvasType);
-  }
-  if (patch.guests !== undefined) next = friendsSetGuests(next, patch.guests);
-  if (patch.canvases !== undefined) {
-    next = friendsSetCanvases(next, patch.canvases);
-  }
-  return {
-    next,
-    adjusted: adjustments(patch, next, [
-      "activityFormat",
-      "canvasType",
-      "guests",
-      "canvases",
-    ]),
-  };
-}
+export const friendsForm = groupTransitions({
+  eventType: "friends",
+  minTotal: MIN_GUESTS,
+  maxTotal: MAX_GUESTS,
+  clampCanvases: clampFriendsCanvases,
+  calculatePrice: calculateFriendsPrice,
+});
 
 // --- Couples --------------------------------------------------------------
 

@@ -3,6 +3,7 @@ import { COUPLES_PRICE, type CouplesPicture } from "./couplesPricing";
 import { INDIVIDUAL_PRICE } from "./individualPricing";
 import { calculateFamilyPrice } from "./familyPricing";
 import { calculateFriendsPrice } from "./friendsPricing";
+import { GUEST_BOUNDS } from "./limits";
 import { OPEN_SESSION_PRICE } from "./openSessionPricing";
 
 export type CanvasType = "standard" | "big";
@@ -15,9 +16,9 @@ export function getFromPriceCents(eventType: EventType): number {
     case EVENT_TYPE.COUPLES:
       return Math.min(...Object.values(COUPLES_PRICE));
     case EVENT_TYPE.FAMILY:
-      return calculateFamilyPrice(1, 1, "standard");
+      return calculateFamilyPrice(1, GUEST_BOUNDS.family.min, "standard");
     case EVENT_TYPE.FRIENDS:
-      return calculateFriendsPrice(1, 1, "standard");
+      return calculateFriendsPrice(1, GUEST_BOUNDS.friends.min, "standard");
     case EVENT_TYPE.INDIVIDUAL:
       return INDIVIDUAL_PRICE;
     case EVENT_TYPE.OPEN_SESSION:

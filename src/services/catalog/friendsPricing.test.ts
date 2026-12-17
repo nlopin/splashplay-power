@@ -2,8 +2,6 @@ import { describe, it, expect } from "vitest";
 import { calculateFriendsPrice } from "./friendsPricing";
 
 describe("calculateFriendsPrice — one big canvas", () => {
-  it("1 guest → €85", () =>
-    expect(calculateFriendsPrice(1, 1, "big")).toBe(8500));
   it("2 guests → €90", () =>
     expect(calculateFriendsPrice(1, 2, "big")).toBe(9000));
   it("3 guests → €96", () =>
@@ -17,8 +15,6 @@ describe("calculateFriendsPrice — one big canvas", () => {
 });
 
 describe("calculateFriendsPrice — two big canvases", () => {
-  it("1 guest, 2 canvases clamps to one → €85", () =>
-    expect(calculateFriendsPrice(2, 1, "big")).toBe(8500));
   it("2 guests → €124", () =>
     expect(calculateFriendsPrice(2, 2, "big")).toBe(12400));
   it("3 guests → €135", () =>
@@ -34,9 +30,8 @@ describe("calculateFriendsPrice — two big canvases", () => {
 });
 
 describe("calculateFriendsPrice — standard canvas", () => {
-  // 1 guest
-  it("1 guest, 1 canvas → €65", () =>
-    expect(calculateFriendsPrice(1, 1, "standard")).toBe(6500));
+  it("clamps guests below 2", () =>
+    expect(calculateFriendsPrice(1, 1, "standard")).toBe(7500));
 
   // 2 guests
   it("2 guests, 1 canvas → €75", () =>
@@ -45,8 +40,8 @@ describe("calculateFriendsPrice — standard canvas", () => {
     expect(calculateFriendsPrice(2, 2, "standard")).toBe(9000));
 
   // 3 guests
-  it("3 guests, 1 canvas → €80", () =>
-    expect(calculateFriendsPrice(1, 3, "standard")).toBe(8000));
+  it("3 guests, 1 canvas clamps to two → €95", () =>
+    expect(calculateFriendsPrice(1, 3, "standard")).toBe(9500));
   it("3 guests, 2 canvases → €95", () =>
     expect(calculateFriendsPrice(2, 3, "standard")).toBe(9500));
   it("3 guests, 3 canvases → €126", () =>

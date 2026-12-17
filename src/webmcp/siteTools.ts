@@ -160,7 +160,7 @@ export function buildSiteTools(deps: SiteToolsDeps): WebMcpTool[] {
   const openBookingPage: WebMcpTool = {
     name: "open_booking_page",
     description:
-      "Open the booking page for an experience. couples: exactly 2 people. family: adults with kids. friends: a group of adults. open_session: a shared session where each person buys a seat, also the option for one person. The page reloads; its booking tools (find_open_slots and others) are available once it loads.",
+      "Open the booking page for an experience. couples: exactly 2 people. family: 3–6 people, adults with kids. friends: 2–6 people, adults or adults with kids. open_session: a shared session where each person buys a seat, also the option for one person. The page reloads; its booking tools (find_open_slots and others) are available once it loads.",
     inputSchema: {
       type: "object",
       properties: {

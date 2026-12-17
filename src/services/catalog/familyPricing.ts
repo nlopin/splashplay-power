@@ -4,14 +4,12 @@ export type CanvasType = "standard" | "big";
 
 export const MIN_ADULTS = 1;
 export const MIN_KIDS = 0;
+export const MIN_TOTAL = 3;
 export const MAX_TOTAL = 6;
 
 // Big canvas price table: [totalGuests][canvases] → price in cents. Max 2 big
-// canvases; 1 guest can only take 1. One guest on one big canvas is charged as
-// the 2-person rate (90€), matching the previous min-2 clamp.
+// canvases.
 export const BIG_CANVAS_PRICES: Record<number, Record<number, number>> = {
-  1: { 1: 9000 },
-  2: { 1: 9000, 2: 12400 },
   3: { 1: 9600, 2: 13500 },
   4: { 1: 10800, 2: 14400 },
   5: { 1: 12000, 2: 15500 },
@@ -19,8 +17,6 @@ export const BIG_CANVAS_PRICES: Record<number, Record<number, number>> = {
 };
 
 export const BIG_CANVAS_LIMITS: Record<number, { min: number; max: number }> = {
-  1: { min: 1, max: 1 },
-  2: { min: 1, max: 2 },
   3: { min: 1, max: 2 },
   4: { min: 1, max: 2 },
   5: { min: 1, max: 2 },
@@ -29,9 +25,7 @@ export const BIG_CANVAS_LIMITS: Record<number, { min: number; max: number }> = {
 
 // Standard canvas price table: [totalGuests][canvases] → price in cents
 export const STANDARD_PRICES: Record<number, Record<number, number>> = {
-  1: { 1: 6000 },
-  2: { 1: 7500, 2: 9000 },
-  3: { 1: 8000, 2: 9500, 3: 12600 },
+  3: { 2: 9500, 3: 12600 },
   4: { 2: 10500, 3: 13200, 4: 14800 },
   5: { 3: 14000, 4: 15500, 5: 17500 },
   6: { 3: 14500, 4: 16000, 5: 18000, 6: 19500 },
@@ -39,19 +33,21 @@ export const STANDARD_PRICES: Record<number, Record<number, number>> = {
 
 // Min/max canvases for standard canvas per total guests count
 export const CANVAS_LIMITS: Record<number, { min: number; max: number }> = {
-  1: { min: 1, max: 1 },
-  2: { min: 1, max: 2 },
-  3: { min: 1, max: 3 },
+  3: { min: 2, max: 3 },
   4: { min: 2, max: 4 },
   5: { min: 3, max: 5 },
   6: { min: 3, max: 6 },
 };
 
+export function clampFamilyTotal(totalGuests: number): number {
+  return Math.max(MIN_TOTAL, Math.min(totalGuests, MAX_TOTAL));
+}
+
 export function getFamilyCanvasLimits(
   totalGuests: number,
   canvasType: CanvasType = "standard",
 ): { min: number; max: number } {
-  const clampedTotal = Math.max(1, Math.min(totalGuests, MAX_TOTAL));
+  const clampedTotal = clampFamilyTotal(totalGuests);
   return canvasType === "big"
     ? BIG_CANVAS_LIMITS[clampedTotal]
     : CANVAS_LIMITS[clampedTotal];
@@ -69,20 +65,20 @@ export function clampFamilyCanvases(
 
 export function calculateFamilyPrice(
   canvases: number,
-  totalGuests: number = 2,
+  totalGuests: number = MIN_TOTAL,
   canvasType: CanvasType = "standard",
 ): number {
-  const clampedTotal = Math.max(1, Math.min(totalGuests, MAX_TOTAL));
+  const clampedTotal = clampFamilyTotal(totalGuests);
   const clampedCanvases = clampFamilyCanvases(canvases, totalGuests, canvasType);
 
   if (canvasType === "big") {
-    return BIG_CANVAS_PRICES[clampedTotal]?.[clampedCanvases] ?? 9000;
+    return BIG_CANVAS_PRICES[clampedTotal][clampedCanvases];
   }
 
-  return STANDARD_PRICES[clampedTotal]?.[clampedCanvases] ?? 6000;
+  return STANDARD_PRICES[clampedTotal][clampedCanvases];
 }
 
-export function formatFamilyProductName(
+export function formatGroupProductName(
   adults: number,
   kids: number,
   canvases: number,

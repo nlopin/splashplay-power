@@ -8,20 +8,13 @@ import {
   ActivityFormatSelector,
   type ActivityFormat,
 } from "./ActivityFormatSelector";
-import {
-  applyFamilyPatch,
-  familyPricingData,
-  familySetActivityFormat,
-  familySetAdults,
-  familySetCanvases,
-  familySetCanvasType,
-  familySetKids,
-  type FamilyFormData,
-} from "./formState";
+import { familyForm, type GroupFormData } from "./formState";
 import {
   MIN_ADULTS,
   MIN_KIDS,
+  MIN_TOTAL,
   MAX_TOTAL,
+  clampFamilyTotal,
   getFamilyCanvasLimits,
   calculateFamilyPrice,
   type CanvasType,
@@ -29,7 +22,6 @@ import {
 
 export type { CanvasType } from "@/services/catalog/familyPricing";
 export type { ActivityFormat } from "./ActivityFormatSelector";
-export type { FamilyFormData } from "./formState";
 
 export function FamilyOptions({
   onChange,
@@ -37,7 +29,7 @@ export function FamilyOptions({
   discount,
   ref,
 }: EventTypeOptionsProps) {
-  const [formData, setFormData] = useState<FamilyFormData>({
+  const [formData, setFormData] = useState<GroupFormData>({
     adults: 2,
     kids: 1,
     canvases: 3,
@@ -50,46 +42,43 @@ export function FamilyOptions({
 
   // Calculate total price and notify parent
   useEffect(() => {
-    onChangeRef.current(familyPricingData(formData));
+    onChangeRef.current(familyForm.pricingData(formData));
   }, [formData]);
 
   // Lets the WebMCP set_booking_options tool change options like a click.
   useImperativeHandle(ref, () => ({
     apply(patch) {
-      const { next, adjusted } = applyFamilyPatch(formData, patch);
+      const { next, adjusted } = familyForm.applyPatch(formData, patch);
       setFormData(next);
-      return { data: familyPricingData(next), adjusted };
+      return { data: familyForm.pricingData(next), adjusted };
     },
   }));
 
   const handleActivityFormatChange = (format: ActivityFormat) => {
-    setFormData((prev) => familySetActivityFormat(prev, format));
+    setFormData((prev) => familyForm.setActivityFormat(prev, format));
   };
 
   const handleCanvasTypeChange = (type: CanvasType) => {
-    setFormData((prev) => familySetCanvasType(prev, type));
+    setFormData((prev) => familyForm.setCanvasType(prev, type));
   };
 
   const handleAdultsChange = (value: number) => {
-    setFormData((prev) => familySetAdults(prev, value));
+    setFormData((prev) => familyForm.setAdults(prev, value));
   };
 
   const handleKidsChange = (value: number) => {
-    setFormData((prev) => familySetKids(prev, value));
+    setFormData((prev) => familyForm.setKids(prev, value));
   };
 
   const handleCanvasesChange = (value: number) => {
-    setFormData((prev) => familySetCanvases(prev, value));
+    setFormData((prev) => familyForm.setCanvases(prev, value));
   };
 
   const totalGuests = formData.adults + formData.kids;
-  const clampedTotal = Math.max(1, Math.min(totalGuests, MAX_TOTAL));
+  const clampedTotal = clampFamilyTotal(totalGuests);
   const isSplash = formData.activityFormat === "splash";
   const isBig = formData.canvasType === "big";
-  const canvasLimits = getFamilyCanvasLimits(
-    clampedTotal,
-    formData.canvasType,
-  );
+  const canvasLimits = getFamilyCanvasLimits(clampedTotal, formData.canvasType);
   const totalPrice = calculateFamilyPrice(
     formData.canvases,
     clampedTotal,
@@ -149,7 +138,7 @@ export function FamilyOptions({
           type="button"
           className="number-input-btn"
           onClick={() => handleAdultsChange(formData.adults - 1)}
-          disabled={formData.adults <= MIN_ADULTS}
+          disabled={formData.adults <= MIN_ADULTS || totalGuests <= MIN_TOTAL}
         >
           -
         </button>
@@ -181,7 +170,7 @@ export function FamilyOptions({
           type="button"
           className="number-input-btn"
           onClick={() => handleKidsChange(formData.kids - 1)}
-          disabled={formData.kids <= MIN_KIDS}
+          disabled={formData.kids <= MIN_KIDS || totalGuests <= MIN_TOTAL}
         >
           -
         </button>

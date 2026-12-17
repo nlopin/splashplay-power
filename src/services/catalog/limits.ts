@@ -7,8 +7,8 @@ export type GuestBounds = { min: number; max: number };
 // (src/components/booking/eventTypeOptions/*.tsx) — not derived from them.
 export const GUEST_BOUNDS: Record<EventType, GuestBounds> = {
   [EVENT_TYPE.COUPLES]: { min: 2, max: 2 }, // CouplesOptions always books for a pair
-  [EVENT_TYPE.FAMILY]: { min: 1, max: 6 },
-  [EVENT_TYPE.FRIENDS]: { min: 1, max: 6 },
+  [EVENT_TYPE.FAMILY]: { min: 3, max: 6 },
+  [EVENT_TYPE.FRIENDS]: { min: 2, max: 6 },
   [EVENT_TYPE.INDIVIDUAL]: { min: 1, max: 1 },
   // No per-purchase cap — bounded only by spots left in the session, up to
   // capacity (see maxOpenSessionQuantity/isValidOpenSessionCart).

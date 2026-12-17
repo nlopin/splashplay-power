@@ -59,18 +59,21 @@ const miniAudiences = [
         pageUrl: getLocalizedPath("/couples", lang),
         bookUrl: getLocalizedPath("/book/couples", lang),
         activity: couplesActivities[0],
+        showPeople: false, // "couples" already says it
     },
     {
         id: "families" as const,
         pageUrl: getLocalizedPath("/family", lang),
         bookUrl: getLocalizedPath("/book/family", lang),
         activity: familyActivities[0],
+        showPeople: true,
     },
     {
         id: "friends" as const,
         pageUrl: getLocalizedPath("/friends", lang),
         bookUrl: getLocalizedPath("/book/friends", lang),
         activity: friendsActivities[0],
+        showPeople: true,
     },
 ];
 
@@ -123,7 +126,12 @@ const priceCards = [
                                     <div class="mini-audience__copy">
                                         <a href={audience.pageUrl} class="mini-audience__title">
                                             <span class="mini-audience__icon">{t(`pricing.${audience.id}.icon`)}</span>
-                                            {t(`pricing.${audience.id}.title_card`)}
+                                            <span>
+                                                {t(`pricing.${audience.id}.title_card`)}
+                                                {audience.showPeople && (
+                                                    <span class="mini-audience__people">· {t(`pricing.${audience.id}.people`)}</span>
+                                                )}
+                                            </span>
                                         </a>
                                         <span class="mini-audience__meta">
                                             {t(`pricing.${audience.id}.age`)}
@@ -337,6 +345,10 @@ const priceCards = [
         font-size: var(--font-lg);
         line-height: 1;
         flex-shrink: 0;
+    }
+
+    .mini-audience__people {
+        white-space: nowrap;
     }
 
     .mini-audience__meta {

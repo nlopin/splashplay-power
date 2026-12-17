@@ -8,7 +8,6 @@ import { isActivityHidden } from "../../config/activities";
 import { DISCOUNT_BADGE_ROW_SPAN, type OptCell, type PricingRow } from "../../utils/pricingTable";
 import DiscountWeekdayBadge from "../DiscountWeekdayBadge.astro";
 import DiscountWeekdayNote from "../DiscountWeekdayNote.astro";
-import smallCanvas from "../../assets/img/30x40_compartido.jpg";
 import largeCanvas from "../../assets/img/60x80_compartido.jpg";
 import twoCanvases from "../../assets/img/30x40_2individuales.jpg";
 import clothing1 from "../../assets/photo/clothing/clothing1-074c0620-2ca8-40fd-b3b0-c18bdfb1199c.png";
@@ -35,10 +34,9 @@ const activity3Columns = [
     { headerKey: "activity_3_table_3_header", priceKey: "activity_3_table_3_price", descKey: "activity_3_table_3_desc" },
 ];
 
-// Table: columns = group sizes (2,3,4,5,6 people), rows = canvas count options
+// Table: columns = group sizes (3,4,5,6 people), rows = canvas count options
 // null means this option is not available for that group
 const activity1Groups = [
-    { headerKey: "pt_group_2_header", subheaderKey: "pt_group_2_sub" },
     { headerKey: "pt_group_3_header", subheaderKey: "pt_group_3_sub" },
     { headerKey: "pt_group_4_header", subheaderKey: "pt_group_4_sub" },
     { headerKey: "pt_group_5_header", subheaderKey: "pt_group_5_sub" },
@@ -48,21 +46,12 @@ const activity1Groups = [
 // Each row: one canvas-count option. Per group: [labelKey, priceKey] or null if unavailable.
 const activity1Rows: PricingRow[] = [
     { cells: [
-        { labelKey: "pt_2_opt1", priceKey: "pt_2_opt1_pp" },
-        { labelKey: "pt_3_opt1", priceKey: "pt_3_opt1_pp" },
-        null,
-        null,
-        null,
-    ]},
-    { cells: [
-        { labelKey: "pt_2_opt2", priceKey: "pt_2_opt2_pp" },
         { labelKey: "pt_3_opt2", priceKey: "pt_3_opt2_pp" },
         { labelKey: "pt_4_opt2", priceKey: "pt_4_opt2_pp" },
         null,
         null,
     ]},
     { cells: [
-        null,
         { labelKey: "pt_3_opt3", priceKey: "pt_3_opt3_pp" },
         { labelKey: "pt_4_opt3", priceKey: "pt_4_opt3_pp" },
         { labelKey: "pt_5_opt3", priceKey: "pt_5_opt3_pp" },
@@ -73,7 +62,6 @@ const activity1Rows: PricingRow[] = [
         discountBadgeCol: 0,
         cells: [
             null,
-            null,
             { labelKey: "pt_4_opt4", priceKey: "pt_4_opt4_pp" },
             { labelKey: "pt_5_opt4", priceKey: "pt_5_opt4_pp" },
             { labelKey: "pt_6_opt4", priceKey: "pt_6_opt4_pp" },
@@ -82,12 +70,10 @@ const activity1Rows: PricingRow[] = [
     { cells: [
         null,
         null,
-        null,
         { labelKey: "pt_5_opt5", priceKey: "pt_5_opt5_pp" },
         { labelKey: "pt_6_opt5", priceKey: "pt_6_opt5_pp" },
     ]},
     { cells: [
-        null,
         null,
         null,
         null,
@@ -98,14 +84,12 @@ const activity1Rows: PricingRow[] = [
 // Big canvas rows (always last, separator above)
 const activity1BigRows: OptCell[][] = [
     [
-        { labelKey: "pt_2_big", priceKey: "pt_2_big_pp" },
         { labelKey: "pt_3_big", priceKey: "pt_3_big_pp" },
         { labelKey: "pt_4_big", priceKey: "pt_4_big_pp" },
         { labelKey: "pt_5_big", priceKey: "pt_5_big_pp" },
         { labelKey: "pt_6_big", priceKey: "pt_6_big_pp" },
     ],
     [
-        { labelKey: "pt_2_two_big", priceKey: "pt_2_two_big_pp" },
         { labelKey: "pt_3_two_big", priceKey: "pt_3_two_big_pp" },
         { labelKey: "pt_4_two_big", priceKey: "pt_4_two_big_pp" },
         { labelKey: "pt_5_two_big", priceKey: "pt_5_two_big_pp" },
@@ -285,12 +269,6 @@ function parseOptLabel(text: string): { canvasLabel: string; price: string } | n
             </div>
             <h4 class="canvas-reference-title">{t("canvas_size_reference")}</h4>
             <div class="canvas-examples">
-                <div class="canvas-example">
-                    <span class="canvas-example-img-wrap">
-                        <img src={smallCanvas.src} alt="30×40 cm" class="canvas-example-image" />
-                    </span>
-                    <span class="canvas-example-caption">Standard 30×40 cm</span>
-                </div>
                 <div class="canvas-example">
                     <span class="canvas-example-img-wrap">
                         <img src={largeCanvas.src} alt="60x90 cm" class="canvas-example-image" />
@@ -490,9 +468,9 @@ function parseOptLabel(text: string): { canvasLabel: string; price: string } | n
 
     .canvas-examples {
         display: grid;
-        grid-template-columns: repeat(3, 1fr);
+        grid-template-columns: repeat(2, 1fr);
         gap: 1rem;
-        max-width: 560px;
+        max-width: 370px;
         margin: 0 auto 1.5rem;
     }
 

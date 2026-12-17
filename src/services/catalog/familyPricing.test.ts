@@ -2,8 +2,6 @@ import { describe, it, expect } from "vitest";
 import { calculateFamilyPrice } from "./familyPricing";
 
 describe("calculateFamilyPrice — one big canvas", () => {
-  it("2 people → €90", () =>
-    expect(calculateFamilyPrice(1, 2, "big")).toBe(9000));
   it("3 people → €96", () =>
     expect(calculateFamilyPrice(1, 3, "big")).toBe(9600));
   it("4 people → €108", () =>
@@ -15,10 +13,6 @@ describe("calculateFamilyPrice — one big canvas", () => {
 });
 
 describe("calculateFamilyPrice — two big canvases", () => {
-  it("1 person, 2 canvases clamps to one → €90", () =>
-    expect(calculateFamilyPrice(2, 1, "big")).toBe(9000));
-  it("2 people → €124", () =>
-    expect(calculateFamilyPrice(2, 2, "big")).toBe(12400));
   it("3 people → €135", () =>
     expect(calculateFamilyPrice(2, 3, "big")).toBe(13500));
   it("4 people → €144", () =>
@@ -31,21 +25,9 @@ describe("calculateFamilyPrice — two big canvases", () => {
     expect(calculateFamilyPrice(3, 3, "big")).toBe(13500));
 });
 
-describe("calculateFamilyPrice — standard canvas, 1 person", () => {
-  it("1 person, 1 canvas → €60", () =>
-    expect(calculateFamilyPrice(1, 1)).toBe(6000));
-});
-
-describe("calculateFamilyPrice — standard canvas, 2 people", () => {
-  it("2 people, 1 canvas → €75", () =>
-    expect(calculateFamilyPrice(1, 2)).toBe(7500));
-  it("2 people, 2 canvases → €90", () =>
-    expect(calculateFamilyPrice(2, 2)).toBe(9000));
-});
-
 describe("calculateFamilyPrice — standard canvas, 3 people", () => {
-  it("3 people, 1 canvas → €80", () =>
-    expect(calculateFamilyPrice(1, 3)).toBe(8000));
+  it("3 people, 1 canvas clamps to two → €95", () =>
+    expect(calculateFamilyPrice(1, 3)).toBe(9500));
   it("3 people, 2 canvases → €95", () =>
     expect(calculateFamilyPrice(2, 3)).toBe(9500));
   it("3 people, 3 canvases → €126", () =>
@@ -84,8 +66,10 @@ describe("calculateFamilyPrice — standard canvas, 6 people", () => {
 describe("calculateFamilyPrice — clamping", () => {
   it("clamps canvases below min for 4 people (min=2)", () =>
     expect(calculateFamilyPrice(1, 4)).toBe(10500));
-  it("clamps canvases above max for 2 people (max=2)", () =>
-    expect(calculateFamilyPrice(5, 2)).toBe(9000));
+  it("clamps canvases above max for 3 people (max=3)", () =>
+    expect(calculateFamilyPrice(5, 3)).toBe(12600));
+  it("clamps total guests below 3", () =>
+    expect(calculateFamilyPrice(1, 2)).toBe(9500));
   it("clamps total guests above 6", () =>
     expect(calculateFamilyPrice(6, 7)).toBe(19500));
 });
